@@ -1,0 +1,21 @@
+# Phase 1: Project Foundation
+PyYAML>=6.0
+pytest>=8.0
+
+# Phase 2: Camera Acquisition & RGB-D Preprocessing
+pyrealsense2>=2.50
+numpy>=1.26
+opencv-python>=4.8
+
+# Phase 3 & 4: Human Segmentation & Pose Estimation (CPU-only)
+mediapipe>=1.0.0
+
+# Phase 5: SMPL-X Integration & Mesh Generation (CPU-only)
+torch>=2.0.0
+smplx>=0.1.28
+scipy>=1.11.0
+trimesh>=4.0.0
+matplotlib>=3.8.0
+
+# Upcoming phases:
+# Phase 6+: open3d (if needed for advanced point-cloud/mesh ops)
