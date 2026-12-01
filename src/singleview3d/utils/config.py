@@ -90,6 +90,70 @@ class SMPLXConfig:
 
 
 @dataclass(frozen=True)
+class OptimizationWeightsConfig:
+    """Loss weights for depth-guided SMPL-X optimization."""
+
+    landmark_2d: float = 1.0
+    depth: float = 50.0
+    silhouette: float = 0.5
+    pose_prior: float = 0.05
+    shape_prior: float = 0.5
+    plausibility: float = 0.1
+
+
+@dataclass(frozen=True)
+class OptimizationConfig:
+    """Staged CPU depth-guided optimization settings."""
+
+    stage1_iterations: int = 40
+    stage2_iterations: int = 60
+    stage3_iterations: int = 40
+    stage1_lr: float = 0.02
+    stage2_lr: float = 0.01
+    stage3_lr: float = 0.005
+    visibility_refresh_steps: int = 10
+    occlusion_tolerance_m: float = 0.05
+    max_depth_correspondence_m: float = 0.35
+    landmark_depth_margin_m: float = 0.50
+    mad_outlier_k: float = 3.5
+    early_stop_patience: int = 15
+    early_stop_min_delta: float = 0.0001
+    silhouette_hole_dilation_px: int = 12
+    weights: OptimizationWeightsConfig = OptimizationWeightsConfig()
+
+
+@dataclass(frozen=True)
+class SurfaceDeformationWeightsConfig:
+    """Loss weights for Phase 6.3 Part B non-rigid surface deformation."""
+
+    depth: float = 25.0
+    point_cloud: float = 15.0
+    silhouette: float = 2.5
+    laplacian: float = 120.0
+    edge_length: float = 80.0
+    displacement: float = 1.0
+    anatomical: float = 2.0
+
+
+@dataclass(frozen=True)
+class SurfaceDeformationConfig:
+    """Phase 6.3 Part B staged non-rigid deformation settings."""
+
+    stage_a_iterations: int = 45
+    stage_b_iterations: int = 60
+    stage_c_iterations: int = 25
+    stage_a_lr: float = 0.004
+    stage_b_lr: float = 0.002
+    stage_c_lr: float = 0.001
+    corr_refresh_steps: int = 10
+    max_point_corr_m: float = 0.20
+    max_displacement_m: float = 0.18
+    face_anchor_weight: float = 25.0
+    hidden_anchor_weight: float = 8.0
+    weights: SurfaceDeformationWeightsConfig = SurfaceDeformationWeightsConfig()
+
+
+@dataclass(frozen=True)
 class CPUConfig:
     """CPU execution settings."""
 
@@ -140,6 +204,9 @@ class AppConfig:
     segmentation: SegmentationConfig
     pose: PoseConfig
     smplx: SMPLXConfig
+    optimization: OptimizationConfig
+    optimization_refined: OptimizationConfig
+    surface_deformation: SurfaceDeformationConfig
     cpu: CPUConfig
     models: ModelPathsConfig
     logging: LoggingConfig
@@ -238,6 +305,42 @@ def _require_rgb_color(
             )
         channels.append(ch)
     return (channels[0], channels[1], channels[2])
+
+
+def _parse_optimization_section(
+    raw_data: dict[str, Any], section_name: str
+) -> OptimizationConfig:
+    opt_raw = _require_section(raw_data, section_name)
+    w_raw = _require_section(opt_raw, "weights")
+    opt_weights = OptimizationWeightsConfig(
+        landmark_2d=_require_positive_float(w_raw, "landmark_2d", f"{section_name}.weights"),
+        depth=_require_positive_float(w_raw, "depth", f"{section_name}.weights"),
+        silhouette=_require_positive_float(w_raw, "silhouette", f"{section_name}.weights"),
+        pose_prior=_require_positive_float(w_raw, "pose_prior", f"{section_name}.weights"),
+        shape_prior=_require_positive_float(w_raw, "shape_prior", f"{section_name}.weights"),
+        plausibility=_require_positive_float(w_raw, "plausibility", f"{section_name}.weights"),
+    )
+    return OptimizationConfig(
+        stage1_iterations=_require_int(opt_raw, "stage1_iterations", section_name, minimum=1),
+        stage2_iterations=_require_int(opt_raw, "stage2_iterations", section_name, minimum=1),
+        stage3_iterations=_require_int(opt_raw, "stage3_iterations", section_name, minimum=1),
+        stage1_lr=_require_positive_float(opt_raw, "stage1_lr", section_name),
+        stage2_lr=_require_positive_float(opt_raw, "stage2_lr", section_name),
+        stage3_lr=_require_positive_float(opt_raw, "stage3_lr", section_name),
+        visibility_refresh_steps=_require_int(opt_raw, "visibility_refresh_steps", section_name, minimum=1),
+        occlusion_tolerance_m=_require_positive_float(opt_raw, "occlusion_tolerance_m", section_name),
+        max_depth_correspondence_m=_require_positive_float(opt_raw, "max_depth_correspondence_m", section_name),
+        landmark_depth_margin_m=_require_positive_float(opt_raw, "landmark_depth_margin_m", section_name),
+        mad_outlier_k=_require_positive_float(opt_raw, "mad_outlier_k", section_name),
+        early_stop_patience=_require_int(opt_raw, "early_stop_patience", section_name, minimum=1),
+        early_stop_min_delta=_require_positive_float(opt_raw, "early_stop_min_delta", section_name),
+        silhouette_hole_dilation_px=_require_int(
+            opt_raw, "silhouette_hole_dilation_px", section_name, minimum=0
+        )
+        if "silhouette_hole_dilation_px" in opt_raw
+        else 12,
+        weights=opt_weights,
+    )
 
 
 def validate_config(raw_data: Any) -> AppConfig:
@@ -371,6 +474,42 @@ def validate_config(raw_data: Any) -> AppConfig:
         ),
     )
 
+    optimization_cfg = _parse_optimization_section(raw_data, "optimization")
+    optimization_refined_cfg = (
+        _parse_optimization_section(raw_data, "optimization_refined")
+        if "optimization_refined" in raw_data
+        else optimization_cfg
+    )
+
+    if "surface_deformation" in raw_data:
+        sd_raw = _require_section(raw_data, "surface_deformation")
+        sd_w_raw = _require_section(sd_raw, "weights")
+        sd_weights = SurfaceDeformationWeightsConfig(
+            depth=_require_positive_float(sd_w_raw, "depth", "surface_deformation.weights"),
+            point_cloud=_require_positive_float(sd_w_raw, "point_cloud", "surface_deformation.weights"),
+            silhouette=_require_positive_float(sd_w_raw, "silhouette", "surface_deformation.weights"),
+            laplacian=_require_positive_float(sd_w_raw, "laplacian", "surface_deformation.weights"),
+            edge_length=_require_positive_float(sd_w_raw, "edge_length", "surface_deformation.weights"),
+            displacement=_require_positive_float(sd_w_raw, "displacement", "surface_deformation.weights"),
+            anatomical=_require_positive_float(sd_w_raw, "anatomical", "surface_deformation.weights"),
+        )
+        surface_def_cfg = SurfaceDeformationConfig(
+            stage_a_iterations=_require_int(sd_raw, "stage_a_iterations", "surface_deformation", minimum=1),
+            stage_b_iterations=_require_int(sd_raw, "stage_b_iterations", "surface_deformation", minimum=1),
+            stage_c_iterations=_require_int(sd_raw, "stage_c_iterations", "surface_deformation", minimum=1),
+            stage_a_lr=_require_positive_float(sd_raw, "stage_a_lr", "surface_deformation"),
+            stage_b_lr=_require_positive_float(sd_raw, "stage_b_lr", "surface_deformation"),
+            stage_c_lr=_require_positive_float(sd_raw, "stage_c_lr", "surface_deformation"),
+            corr_refresh_steps=_require_int(sd_raw, "corr_refresh_steps", "surface_deformation", minimum=1),
+            max_point_corr_m=_require_positive_float(sd_raw, "max_point_corr_m", "surface_deformation"),
+            max_displacement_m=_require_positive_float(sd_raw, "max_displacement_m", "surface_deformation"),
+            face_anchor_weight=_require_positive_float(sd_raw, "face_anchor_weight", "surface_deformation"),
+            hidden_anchor_weight=_require_positive_float(sd_raw, "hidden_anchor_weight", "surface_deformation"),
+            weights=sd_weights,
+        )
+    else:
+        surface_def_cfg = SurfaceDeformationConfig()
+
     cpu_raw = _require_section(raw_data, "cpu")
     device = _require_non_empty_str(cpu_raw, "device", "cpu").lower()
     if device != "cpu":
@@ -425,6 +564,9 @@ def validate_config(raw_data: Any) -> AppConfig:
         segmentation=segmentation,
         pose=pose,
         smplx=smplx_cfg,
+        optimization=optimization_cfg,
+        optimization_refined=optimization_refined_cfg,
+        surface_deformation=surface_def_cfg,
         cpu=cpu,
         models=models,
         logging=logging_cfg,

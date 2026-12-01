@@ -51,6 +51,72 @@ smplx:
   learning_rate: 0.05
   pose_reg_weight: 0.01
 
+optimization:
+  stage1_iterations: 40
+  stage2_iterations: 60
+  stage3_iterations: 40
+  stage1_lr: 0.02
+  stage2_lr: 0.01
+  stage3_lr: 0.005
+  visibility_refresh_steps: 10
+  occlusion_tolerance_m: 0.05
+  max_depth_correspondence_m: 0.35
+  landmark_depth_margin_m: 0.50
+  mad_outlier_k: 3.5
+  early_stop_patience: 15
+  early_stop_min_delta: 0.0001
+  weights:
+    landmark_2d: 1.0
+    depth: 50.0
+    silhouette: 0.5
+    pose_prior: 0.05
+    shape_prior: 0.5
+    plausibility: 0.1
+
+optimization_refined:
+  stage1_iterations: 45
+  stage2_iterations: 70
+  stage3_iterations: 40
+  stage1_lr: 0.02
+  stage2_lr: 0.008
+  stage3_lr: 0.004
+  visibility_refresh_steps: 10
+  occlusion_tolerance_m: 0.05
+  max_depth_correspondence_m: 0.35
+  landmark_depth_margin_m: 0.50
+  mad_outlier_k: 3.5
+  early_stop_patience: 15
+  early_stop_min_delta: 0.0001
+  silhouette_hole_dilation_px: 12
+  weights:
+    landmark_2d: 8.0
+    depth: 35.0
+    silhouette: 2.0
+    pose_prior: 0.08
+    shape_prior: 1.5
+    plausibility: 0.25
+
+surface_deformation:
+  stage_a_iterations: 45
+  stage_b_iterations: 60
+  stage_c_iterations: 25
+  stage_a_lr: 0.004
+  stage_b_lr: 0.002
+  stage_c_lr: 0.001
+  corr_refresh_steps: 10
+  max_point_corr_m: 0.14
+  max_displacement_m: 0.12
+  face_anchor_weight: 30.0
+  hidden_anchor_weight: 10.0
+  weights:
+    depth: 20.0
+    point_cloud: 10.0
+    silhouette: 2.0
+    laplacian: 250.0
+    edge_length: 300.0
+    displacement: 1.5
+    anatomical: 2.0
+
 cpu:
   device: "cpu"
   num_threads: 8
