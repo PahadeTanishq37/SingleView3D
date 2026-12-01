@@ -9,6 +9,7 @@ from singleview3d.visualization.mesh_renderer import _plot_mesh_panel
 def view_mesh_interactive(
     mesh: MeshData,
     wireframe: bool = False,
+    y_down: bool = False,
     title: str = "SingleView3D - SMPL-X Viewer (Drag to Rotate, 'W' Toggle Wireframe)",
 ) -> None:
     """Open a rotatable 3D Matplotlib window for solid or wireframe inspection."""
@@ -30,6 +31,7 @@ def view_mesh_interactive(
             elev=10.0,
             azim=-90.0,
             title=f"{title} [{mode}]",
+            y_down=y_down,
         )
         fig.canvas.draw_idle()
 

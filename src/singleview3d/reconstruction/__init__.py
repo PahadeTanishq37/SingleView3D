@@ -30,7 +30,11 @@ from singleview3d.reconstruction.model_loader import (
     check_smplx_availability,
     resolve_smplx_model_file,
 )
-from singleview3d.reconstruction.pose_fitter import PoseFitter
+from singleview3d.reconstruction.pose_fitter import (
+    PoseFitter,
+    project_joints_to_image,
+    save_fitting_metrics_json,
+)
 from singleview3d.reconstruction.smplx_model import SMPLXModel
 
 __all__ = [
@@ -51,7 +55,9 @@ __all__ = [
     "export_mesh_obj",
     "export_mesh_ply",
     "get_mapped_index_pairs",
+    "project_joints_to_image",
     "resolve_smplx_model_file",
+    "save_fitting_metrics_json",
     "save_joints_json",
     "save_parameters_json",
     "validate_body_parameters",

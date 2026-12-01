@@ -37,8 +37,9 @@ SingleView3D/
 2. **Phase 2 — Camera Acquisition & Preprocessing**: RealSense D455f RGB-D capture, live depth scale/intrinsics, alignment, session storage.
 3. **Phase 3 — Human Detection & Segmentation**: CPU human segmentation, primary subject isolation, RGB & `uint16` depth masking.
 4. **Phase 4 — Pose Estimation & 3D Landmark Extraction**: 33-landmark MediaPipe Pose Landmarker (Full), RealSense depth back-projection.
-5. **Phase 5 — SMPL-X Integration & Initial Body Mesh** *(Current)*: Official `smplx` CPU integration, OBJ/PLY export, MediaPipe-to-SMPL-X mapping, 2D landmark pose fitting, and CPU solid/wireframe visualization.
-6. **Phase 6+ — Depth-Guided Optimization & Anthropometry**.
+5. **Phase 5 — SMPL-X Integration & Initial Body Mesh**: Official `smplx` CPU integration, OBJ/PLY export, MediaPipe-to-SMPL-X mapping, 2D landmark pose fitting, and CPU solid/wireframe visualization.
+6. **Phase 6 — Depth-Guided SMPL-X Optimization** *(Current)*: Clean human point cloud extraction, backface + Z-buffer visibility filtering, staged PyTorch CPU optimization (global -> pose -> shape) with 2D landmark, depth, silhouette, and prior losses.
+7. **Phase 7 — Anthropometric Measurements**.
 
 ## CPU Installation
 
@@ -69,19 +70,32 @@ python scripts\segment_human.py --input data\raw\session_TIMESTAMP
 python scripts\estimate_pose.py --input data\raw\session_TIMESTAMP
 
 # 3. Generate SMPL-X neutral mesh (and optionally fit to 2D landmarks)
-python scripts\generate_smplx.py --input data\raw\session_TIMESTAMP --gender neutral --fit --show
+python scripts\generate_smplx.py --input data\raw\session_TIMESTAMP --gender neutral --fit
 
-# 4. Run unit tests
+# 4. Run Phase 6 depth-guided SMPL-X optimization
+python scripts\optimize_depth.py --input data\raw\session_TIMESTAMP --show
+
+# 5. Run unit tests
 pytest -v
 ```
 
 ### SMPL-X Outputs (`data/outputs/session_TIMESTAMP/smplx/`)
-- `smplx_neutral.obj`, `smplx_neutral.ply` — Neutral SMPL-X mesh.
+- `smplx_neutral.obj`, `smplx_neutral.ply` — Neutral SMPL-X mesh (SMPL-X native `+Y` up frame).
 - `smplx_joints.json` — Extracted SMPL-X 3D joint positions.
 - `smplx_parameters.json` — Body parameters (`betas`, `global_orient`, `body_pose`, `transl`, `expression`).
 - `smplx_neutral_views.png` — Front/side solid and wireframe render.
-- `fitted_mesh.obj` — Exported when `--fit` is enabled.
+- `fitted_mesh.obj` — 2D-fitted mesh in RealSense camera coordinates (`+X` right, `+Y` down, `+Z` forward), exported when `--fit` is enabled.
+- `smplx_fitted_views.png` — Upright front/side solid and wireframe render (display-corrected for camera `Y`-down).
+- `smplx_fitted_landmark_overlay.png` — 2D reprojection overlay comparing MediaPipe landmarks (green) vs. projected SMPL-X joints (red).
+- `smplx_fitting_metrics.json` — Initial/final pixel reprojection errors and per-joint validity.
 
-### Known Limitations (Phase 5)
-- Initial 2D pose fitting optimizes `global_orient`, `transl`, and `body_pose` with fixed `betas` using 2D reprojection only; depth-guided shape & surface optimization is deferred to Phase 6.
-- Monocular 2D fitting has inherent depth-scale ambiguity before RealSense depth terms are added.
+### Coordinate System Conventions
+- **SMPL-X Model Frame**: `+X` left, `+Y` up, `+Z` forward (used by `smplx_neutral.obj` / `.ply`).
+- **RealSense Camera Frame**: `+X` right, `+Y` down, `+Z` forward (used by `fitted_mesh.obj` and `pose_landmarks_3d.json`).
+- **OpenCV Image Frame**: `u` right (`0..W-1`), `v` down (`0..H-1`), top-left origin.
+- **Matplotlib 3D Visualization**: Displays `(X, Z_depth, Y_up)`. Camera-frame meshes pass `y_down=True` (`Y_up = -Y_cam`) for upright display without altering exported mesh geometry.
+
+### Known Limitations (Phase 5 & 6)
+- RealSense observes only camera-facing surfaces; hidden rear-facing vertices are excluded from depth loss and inferred solely via the SMPL-X parametric body prior.
+- Depth-guided optimization uses differentiable `grid_sample` against the cleaned RealSense depth map and Euclidean distance transform of the segmentation mask.
+- Monocular single-view fitting cannot directly observe body thickness along the camera viewing axis for occluded surfaces.
