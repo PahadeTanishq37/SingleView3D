@@ -19,10 +19,13 @@ from singleview3d.reconstruction.landmark_mapping import (
     get_mapped_index_pairs,
 )
 from singleview3d.reconstruction.mesh_data import (
+    GeometryMesh,
     MeshData,
     export_mesh_obj,
     export_mesh_ply,
+    load_obj_geometry,
     save_joints_json,
+    validate_geometry_mesh,
     validate_mesh_data,
 )
 from singleview3d.reconstruction.model_loader import (
@@ -39,6 +42,7 @@ from singleview3d.reconstruction.smplx_model import SMPLXModel
 
 __all__ = [
     "EXPECTED_SMPLX_FILENAMES",
+    "GeometryMesh",
     "InvalidMeshError",
     "MEDIAPIPE_MIDPOINT_TO_SMPLX_JOINT",
     "MEDIAPIPE_TO_SMPLX_JOINT_MAP",
@@ -55,11 +59,13 @@ __all__ = [
     "export_mesh_obj",
     "export_mesh_ply",
     "get_mapped_index_pairs",
+    "load_obj_geometry",
     "project_joints_to_image",
     "resolve_smplx_model_file",
     "save_fitting_metrics_json",
     "save_joints_json",
     "save_parameters_json",
     "validate_body_parameters",
+    "validate_geometry_mesh",
     "validate_mesh_data",
 ]

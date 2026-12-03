@@ -13,6 +13,60 @@ from singleview3d.reconstruction.exceptions import InvalidMeshError
 
 
 @dataclass(frozen=True)
+class GeometryMesh:
+    """Geometry-only triangular mesh without requiring SMPL-X joints."""
+
+    vertices: np.ndarray
+    faces: np.ndarray
+
+
+def validate_geometry_mesh(mesh: GeometryMesh) -> None:
+    """Validate vertex/face dimensions, finiteness, and triangular face index bounds."""
+    if mesh.vertices.ndim != 2 or mesh.vertices.shape[1] != 3 or mesh.vertices.shape[0] == 0:
+        raise InvalidMeshError(
+            f"vertices must have non-empty shape (V, 3), got {mesh.vertices.shape}"
+        )
+    if not np.all(np.isfinite(mesh.vertices)):
+        raise InvalidMeshError("vertices contain NaN or infinite coordinates")
+
+    if mesh.faces.ndim != 2 or mesh.faces.shape[1] != 3 or mesh.faces.shape[0] == 0:
+        raise InvalidMeshError(
+            f"faces must have non-empty shape (F, 3), got {mesh.faces.shape}"
+        )
+    if not np.issubdtype(mesh.faces.dtype, np.integer):
+        raise InvalidMeshError(f"faces must have integer dtype, got {mesh.faces.dtype}")
+
+    num_verts = mesh.vertices.shape[0]
+    if int(np.min(mesh.faces)) < 0 or int(np.max(mesh.faces)) >= num_verts:
+        raise InvalidMeshError(
+            f"face indices out of bounds [0, {num_verts - 1}]: "
+            f"min={np.min(mesh.faces)}, max={np.max(mesh.faces)}"
+        )
+
+
+def load_obj_geometry(obj_path: Path) -> GeometryMesh:
+    """Load an OBJ triangular mesh preserving exact vertex and face order."""
+    if not obj_path.is_file():
+        raise FileNotFoundError(f"OBJ file not found: {obj_path}")
+    loaded = trimesh.load(
+        str(obj_path), file_type="obj", process=False, maintain_order=True
+    )
+    if isinstance(loaded, trimesh.Scene):
+        if not loaded.geometry:
+            raise InvalidMeshError(f"OBJ scene is empty: {obj_path}")
+        loaded = trimesh.util.concatenate(list(loaded.geometry.values()))
+    if not isinstance(loaded, trimesh.Trimesh):
+        raise InvalidMeshError(f"Expected Trimesh from {obj_path}, got {type(loaded)}")
+
+    geom = GeometryMesh(
+        vertices=np.asarray(loaded.vertices, dtype=np.float32),
+        faces=np.asarray(loaded.faces, dtype=np.int64),
+    )
+    validate_geometry_mesh(geom)
+    return geom
+
+
+@dataclass(frozen=True)
 class MeshData:
     """Triangular 3D human body mesh and extracted model joints."""
 

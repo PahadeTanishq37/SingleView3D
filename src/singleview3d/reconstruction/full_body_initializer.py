@@ -13,6 +13,7 @@ import torch.nn.functional as F
 
 from singleview3d.camera import CameraIntrinsics, RGBDFrame
 from singleview3d.optimization.depth_alignment import build_clean_human_point_cloud
+from singleview3d.optimization.refinement import build_depth_consistent_silhouette
 from singleview3d.optimization.loss_functions import (
     compute_depth_loss_and_stats,
     compute_landmark_2d_loss,
@@ -381,6 +382,12 @@ class FullBodySMPLXInitializer:
             human_mask=completed_mask,
             realsense_3d_landmarks=realsense_3d_landmarks,
             config=self._cfg,
+        )
+        completed_mask, _ = build_depth_consistent_silhouette(
+            human_mask=completed_mask,
+            depth_raw=frame.depth_raw,
+            clean_depth_valid_mask=point_cloud.valid_mask,
+            hole_dilation_px=self._cfg.silhouette_hole_dilation_px,
         )
 
         idx_2d, uv_2d, w_2d, idx_3d, xyz_3d, w_3d = _build_joint_constraints(

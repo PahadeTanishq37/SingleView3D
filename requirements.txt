@@ -17,5 +17,5 @@ scipy>=1.11.0
 trimesh>=4.0.0
 matplotlib>=3.8.0
 
-# Upcoming phases:
-# Phase 6+: open3d (if needed for advanced point-cloud/mesh ops)
+# Phase 8: Interactive 3D Point Cloud Viewer
+open3d>=0.18.0
