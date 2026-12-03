@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from singleview3d.camera import RGBDFrame, build_rgbd_frame, load_calibration_json
+from singleview3d.camera.exceptions import CameraNotFoundError, FrameAcquisitionError
 from singleview3d.camera.realsense import RealSenseCamera
 from singleview3d.realtime.perf_monitor import PerformanceMonitor
 from singleview3d.utils.config import CameraConfig
@@ -62,6 +63,7 @@ class RealSenseAcquisitionThread:
         self._thread: threading.Thread | None = None
         self.reconnect_count: int = 0
         self.connected: bool = False
+        self.last_fatal_error: Exception | None = None
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -83,22 +85,27 @@ class RealSenseAcquisitionThread:
                     cam = self._camera_factory()
                     cam.start()
                     self.connected = True
-                except Exception as exc:
+                except (CameraNotFoundError, FrameAcquisitionError, RuntimeError, OSError) as exc:
                     self.connected = False
                     cam = None
                     logger.warning("RealSense connect failed (%s); retrying in %.2fs", exc, self._backoff)
                     time.sleep(self._backoff)
                     continue
+                except Exception as exc:
+                    self.connected = False
+                    self.last_fatal_error = exc
+                    logger.error("Fatal programming/config error in RealSenseAcquisitionThread: %s", exc)
+                    break
 
             t0 = time.perf_counter()
             try:
-                frame = cam.read_aligned_frame()
+                frame = cam.get_aligned_frame()
                 acq_ms = (time.perf_counter() - t0) * 1000.0
                 if self._perf is not None:
                     self._perf.record_latency("camera_acquisition", acq_ms)
                     self._perf.increment("frames_acquired")
                 self.buffer.push(frame)
-            except Exception as exc:
+            except (FrameAcquisitionError, CameraNotFoundError, RuntimeError, OSError) as exc:
                 self.connected = False
                 self.reconnect_count += 1
                 if self._perf is not None:
@@ -110,6 +117,11 @@ class RealSenseAcquisitionThread:
                     pass
                 cam = None
                 time.sleep(self._backoff)
+            except Exception as exc:
+                self.connected = False
+                self.last_fatal_error = exc
+                logger.error("Fatal non-hardware error during frame acquisition: %s", exc)
+                break
 
         if cam is not None:
             try:

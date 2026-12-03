@@ -76,22 +76,62 @@ def test_realsense_acquisition_disconnect_reconnect() -> None:
     @dataclass
     class _FakeCam:
         calls: int = 0
+        stopped: bool = False
         def start(self) -> None:
             return None
         def stop(self) -> None:
-            return None
-        def read_aligned_frame(self) -> RGBDFrame:
+            self.stopped = True
+        def get_aligned_frame(self) -> RGBDFrame:
             self.calls += 1
             if self.calls == 2:
                 raise RuntimeError("USB disconnect")
             return _dummy_frame(self.calls)
 
+    cam_holder: list[_FakeCam] = []
+    def _factory() -> _FakeCam:
+        c = _FakeCam()
+        cam_holder.append(c)
+        return c
+
     perf = PerformanceMonitor()
     acq = RealSenseAcquisitionThread(
-        load_config().camera, perf=perf, camera_factory=lambda: _FakeCam(), reconnect_backoff_sec=0.02
+        load_config().camera, perf=perf, camera_factory=_factory, reconnect_backoff_sec=0.02
     )
     acq.start()
     time.sleep(0.15)
     acq.stop()
     assert acq.reconnect_count >= 1
     assert acq.buffer.pushed_count >= 2
+    assert acq.last_fatal_error is None
+    assert all(c.stopped for c in cam_holder)
+
+
+def test_realsense_acquisition_does_not_mask_programming_errors() -> None:
+    class _BrokenCam:
+        def start(self) -> None:
+            return None
+        def stop(self) -> None:
+            return None
+        def get_aligned_frame(self) -> RGBDFrame:
+            raise AttributeError("simulated API mismatch")
+
+    acq = RealSenseAcquisitionThread(
+        load_config().camera, camera_factory=lambda: _BrokenCam(), reconnect_backoff_sec=0.01
+    )
+    acq.start()
+    time.sleep(0.08)
+    acq.stop()
+    assert isinstance(acq.last_fatal_error, AttributeError)
+    assert acq.reconnect_count == 0
+
+
+def test_live_viewer_framing_accepts_lists_and_arrays() -> None:
+    from singleview3d.realtime.live_viewer import LiveOpen3DViewer
+    from singleview3d.visualization.point_cloud_viewer import compute_full_body_framing
+
+    pts = np.array([[-0.3, -0.8, -0.2], [0.3, 0.8, 0.2]], dtype=np.float64)
+    framing_list = compute_full_body_framing(pts)
+    assert isinstance(framing_list["lookat"], list)
+    assert list(framing_list["lookat"]) == list(np.asarray(framing_list["lookat"]))
+    v = LiveOpen3DViewer()
+    assert v.state.mode == "combined"
