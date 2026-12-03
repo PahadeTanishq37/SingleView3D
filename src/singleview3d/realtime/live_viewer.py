@@ -160,9 +160,9 @@ class LiveOpen3DViewer:
                 self._display_verts, preset="front", viewport_width=self._width, viewport_height=self._height
             )
             ctr = self._vis.get_view_control()
-            ctr.set_lookat(framing["lookat"].tolist())
-            ctr.set_front(framing["front"].tolist())
-            ctr.set_up(framing["up"].tolist())
+            ctr.set_lookat(list(framing["lookat"]))
+            ctr.set_front(list(framing["front"]))
+            ctr.set_up(list(framing["up"]))
             zoom_val = float(framing.get("zoom", 0.75))
             ctr.set_zoom(zoom_val if self.state.inspection_mode == "full_body" else max(0.35, zoom_val * 0.6))
             dist_m = float(framing.get("distance_m", 2.2))
