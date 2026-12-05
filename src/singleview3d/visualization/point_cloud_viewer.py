@@ -23,6 +23,7 @@ DENSITY_PRESETS: tuple[int, ...] = (100_000, 50_000, 25_000)
 CAMERA_PRESETS: dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]] = {
     "front": ((0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
     "rear": ((0.0, 0.0, -1.0), (0.0, 1.0, 0.0)),
+    "side": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     "left": ((-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     "right": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     "top": ((0.0, 1.0, 0.01), (0.0, 0.0, -1.0)),
@@ -161,6 +162,8 @@ def compute_full_body_framing(
     base_o3d_dist = max(float(np.max(extent)) * 1.65, 0.5)
     zoom = float(np.clip(optimal_distance / base_o3d_dist, 0.30, 1.20))
 
+    eye = center + f_vec * optimal_distance
+
     return {
         "bbox_min": mins,
         "bbox_max": maxs,
@@ -172,6 +175,7 @@ def compute_full_body_framing(
         "min_distance_m": 0.25 * optimal_distance,
         "max_distance_m": 3.50 * optimal_distance,
         "lookat": center.tolist(),
+        "eye": eye.tolist(),
         "front": f_vec.tolist(),
         "up": u_vec.tolist(),
         "zoom": zoom,
