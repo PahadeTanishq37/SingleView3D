@@ -317,11 +317,14 @@ def extract_rgbd_human_point_cloud_89(
                 "depth_resolution": [int(frame.depth_raw.shape[1]), int(frame.depth_raw.shape[0])],
                 "depth_scale": float(frame.depth_scale),
                 "raw_valid_depth_points": n_raw_valid,
+                "foreground_mask_total_pixels": int(np.count_nonzero(fg_mask)),
                 "foreground_points": 0,
                 "raw_fg_points": 0,
                 "filtered_points": 0,
                 "final_points": 0,
                 "retained_fg_pct": 0.0,
+                "foreground_depth_retention_pct": 0.0,
+                "foreground_depth_coverage_pct": 0.0,
                 "rejected_points": 0,
                 "timing_ms": {"segmentation": t_seg_ms, "deprojection": t_deproj_ms, "filtering": 0.0, "total": round((time.perf_counter() - t_total0) * 1000.0, 2)},
                 "peak_memory_mb": round(peak_mem / (1024.0 * 1024.0), 2),
@@ -387,6 +390,8 @@ def extract_rgbd_human_point_cloud_89(
 
     n_final = int(pts_out.shape[0])
     retained_pct = round(100.0 * n_final / max(n_fg, 1), 2)
+    fg_depth_retention_pct = round(100.0 * n_final / max(n_raw_fg, 1), 2)
+    fg_depth_coverage_pct = retained_pct
     bbox_min = np.min(pts_out, axis=0) if n_final > 0 else np.zeros(3)
     bbox_max = np.max(pts_out, axis=0) if n_final > 0 else np.zeros(3)
     bbox_dims = [round(float(v), 4) for v in (bbox_max - bbox_min)]
@@ -406,11 +411,14 @@ def extract_rgbd_human_point_cloud_89(
         "depth_scale": float(frame.depth_scale),
         "config": asdict(cfg),
         "raw_valid_depth_points": n_raw_valid,
+        "foreground_mask_total_pixels": int(np.count_nonzero(fg_mask)),
         "foreground_points": n_fg,
         "raw_fg_points": n_raw_fg,
         "filtered_points": n_final,
         "final_points": n_final,
         "retained_fg_pct": retained_pct,
+        "foreground_depth_retention_pct": fg_depth_retention_pct,
+        "foreground_depth_coverage_pct": fg_depth_coverage_pct,
         "rejected_points": max(0, n_fg - n_final),
         "stage_removals": {
             "depth_discontinuity": removed_disc,

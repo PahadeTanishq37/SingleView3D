@@ -287,6 +287,10 @@ class SplitViewReconstructionUI:
                 img_f[bg] = img_f[bg] * 0.28
                 img_f[fg, 1] = np.clip(img_f[fg, 1] * 0.85 + 38.0, 0, 255)
                 img = img_f.astype(np.uint8)
+            h_i, w_i = img.shape[:2]
+            if w_i > 540:
+                new_h = max(1, int(round(h_i * (540.0 / w_i))))
+                img = cv2.resize(img, (540, new_h), interpolation=cv2.INTER_AREA)
             return img
 
         rgb_o3d = o3d.geometry.Image(np.ascontiguousarray(_build_left_image()))
@@ -306,6 +310,7 @@ class SplitViewReconstructionUI:
         right_panel = gui.Vert(0.4 * em)
         ctrl_row = gui.Horiz(0.35 * em)
         pcd_row = gui.Horiz(0.35 * em)
+        export_row = gui.Horiz(0.35 * em)
         self._scene = gui.SceneWidget()
         self._scene.scene = rendering.Open3DScene(win.renderer)
         self._scene.scene.set_background([0.03, 0.03, 0.04, 1.0])
@@ -405,8 +410,6 @@ class SplitViewReconstructionUI:
             ("Wireframe", _on_mode("wireframe")),
             ("Confidence Map", _on_mode("confidence")),
             ("Toggle Point Cloud", _on_pcd_overlay),
-            ("Export OBJ", lambda: self.export_obj()),
-            ("Export Mesh PLY", lambda: self.export_ply()),
         ):
             b = gui.Button(label)
             b.set_on_clicked(cb)
@@ -420,11 +423,19 @@ class SplitViewReconstructionUI:
             ("Side", lambda: _apply_camera("side")),
             ("Rear", lambda: _apply_camera("rear")),
             ("Reset View", lambda: _apply_camera("front")),
-            ("Export Cloud PLY", lambda: self.export_point_cloud_ply()),
         ):
             b = gui.Button(label)
             b.set_on_clicked(cb)
             pcd_row.add_child(b)
+
+        for label, cb in (
+            ("Export Cloud PLY", lambda: self.export_point_cloud_ply()),
+            ("Export Mesh PLY", lambda: self.export_ply()),
+            ("Export OBJ", lambda: self.export_obj()),
+        ):
+            b = gui.Button(label)
+            b.set_on_clicked(cb)
+            export_row.add_child(b)
 
         q_lbl = gui.Label(
             f"Quality: Depth MAE={self.quality_summary.get('depth_mae_m')}m | "
@@ -433,6 +444,7 @@ class SplitViewReconstructionUI:
         )
         right_panel.add_child(ctrl_row)
         right_panel.add_child(pcd_row)
+        right_panel.add_child(export_row)
         right_panel.add_child(q_lbl)
         right_panel.add_child(self._scene)
 
